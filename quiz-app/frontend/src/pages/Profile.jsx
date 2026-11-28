@@ -19,6 +19,38 @@ import { normalizePhone, isFinaleAdmin, isFinaleUnlocked } from '../utils/featur
 import PersonalStoryModal from '../components/PersonalStoryModal';
 import ImageLightboxModal from '../components/ImageLightboxModal';
 import { AdminMemberBar, AdminMemberPickerModal } from '../components/AdminMemberControls';
+import { getAdminMemberAvatars, updateMemberAvatarAdmin } from '../services/api';
+
+const compressImageToDataUrl = (file, maxDim = 480, quality = 0.82) =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => resolve(reader.result);
+            img.onload = () => {
+                try {
+                    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        resolve(reader.result);
+                        return;
+                    }
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                } catch {
+                    resolve(reader.result);
+                }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
 
 export default function Profile() {
     const { user, updateProfile, logout, refreshProfile } = useAuth();
@@ -74,6 +106,17 @@ export default function Profile() {
             setActiveSubTab(tab);
         }
     }, [searchParams]);
+
+    // Tour integration: switch active tab when requested by interactive walkthrough
+    useEffect(() => {
+        const handleTourTabSwitch = (e) => {
+            if (e.detail?.tab && ['details', 'awards', 'stats'].includes(e.detail.tab)) {
+                setActiveSubTab(e.detail.tab);
+            }
+        };
+        window.addEventListener('tour-switch-tab', handleTourTabSwitch);
+        return () => window.removeEventListener('tour-switch-tab', handleTourTabSwitch);
+    }, []);
 
     // Auto-select logged-in member in Finale dataset
     useEffect(() => {
@@ -207,22 +250,91 @@ export default function Profile() {
         return null;
     }, [finalePlayer, memberPhotos, selectedAvatar, user?.avatar, isViewingOtherMember]);
 
-    const handleProfilePhotoUpload = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            const dataUrl = reader.result;
-            setSelectedAvatar(dataUrl);
-            if (finalePlayer?.normPhone) {
+    // Load persisted member photos for admin member-switching (temporary feature)
+    useEffect(() => {
+        if (!isAdmin) return;
+        let cancelled = false;
+        getAdminMemberAvatars()
+            .then((avatars) => {
+                if (!cancelled && avatars && typeof avatars === 'object') {
+                    setMemberPhotos((prev) => ({ ...avatars, ...prev }));
+                }
+            })
+            .catch((err) => {
+                console.error('Failed to load member avatars:', err);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isAdmin]);
+
+    const persistUploadedPhoto = useCallback(
+        async (dataUrl) => {
+            const targetNorm = finalePlayer?.normPhone;
+            if (targetNorm) {
                 setMemberPhotos((prev) => ({
                     ...prev,
-                    [finalePlayer.normPhone]: dataUrl,
+                    [targetNorm]: dataUrl,
                 }));
             }
-        };
-        reader.readAsDataURL(file);
+
+            if (!isViewingOtherMember) {
+                setSelectedAvatar(dataUrl);
+                try {
+                    await updateProfile({ avatar: dataUrl });
+                } catch (err) {
+                    console.error('Failed to persist profile photo:', err);
+                    setErrorMessage('Photo updated locally, but failed to save to server.');
+                }
+            } else if (isAdmin && targetNorm) {
+                try {
+                    await updateMemberAvatarAdmin(targetNorm, dataUrl);
+                } catch (err) {
+                    console.error('Failed to persist member photo as admin:', err);
+                    setErrorMessage('Photo updated locally, but failed to save to server.');
+                }
+            }
+        },
+        [finalePlayer?.normPhone, isViewingOtherMember, isAdmin, updateProfile]
+    );
+
+    const handleProfilePhotoUpload = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+            const dataUrl = await compressImageToDataUrl(file);
+            await persistUploadedPhoto(dataUrl);
+        } catch (err) {
+            console.error('Failed to process uploaded photo:', err);
+        }
     };
+
+    const handleRemovePhoto = useCallback(async () => {
+        playSound('click');
+        const targetNorm = finalePlayer?.normPhone;
+        if (targetNorm) {
+            setMemberPhotos((prev) => {
+                const next = { ...prev };
+                delete next[targetNorm];
+                return next;
+            });
+        }
+        if (!isViewingOtherMember) {
+            setSelectedAvatar('avatar-1');
+            try {
+                await updateProfile({ avatar: 'avatar-1' });
+            } catch (err) {
+                console.error('Failed to remove profile photo:', err);
+            }
+        } else if (isAdmin && targetNorm) {
+            try {
+                await updateMemberAvatarAdmin(targetNorm, 'avatar-1');
+            } catch (err) {
+                console.error('Failed to remove member photo as admin:', err);
+            }
+        }
+    }, [finalePlayer?.normPhone, isViewingOtherMember, isAdmin, playSound, updateProfile]);
 
     // Render Certificate & WhatsApp Wrapped Card whenever selection or photo changes
     useEffect(() => {
@@ -266,18 +378,7 @@ export default function Profile() {
         };
     }, [finalePlayer, certType, selectedAwardIdx, currentPhoto]);
 
-    const handlePhotoUpload = (e) => {
-        const file = e.target.files?.[0];
-        if (!file || !finalePlayer) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            setMemberPhotos((prev) => ({
-                ...prev,
-                [finalePlayer.normPhone]: reader.result,
-            }));
-        };
-        reader.readAsDataURL(file);
-    };
+    const handlePhotoUpload = handleProfilePhotoUpload;
 
     const handleDownloadImage = (dataUrl, filename) => {
         if (!dataUrl) return;
@@ -432,6 +533,18 @@ export default function Profile() {
                 )}
 
                 <button
+                    type="button"
+                    onClick={() => {
+                        playSound('click');
+                        window.dispatchEvent(new CustomEvent('start-app-tour'));
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-serif font-bold text-amber-200 bg-white/10 hover:bg-white/20 border border-antique-gold/40 rounded-lg transition-all cursor-pointer"
+                    title="Start Profile Walkthrough"
+                >
+                    <span>Profile Tour 🎓</span>
+                </button>
+
+                <button
                     onClick={handleLogout}
                     className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-300 hover:text-white bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 rounded-lg transition-all cursor-pointer"
                     title="Sign Out"
@@ -537,10 +650,7 @@ export default function Profile() {
                                     {selectedAvatar?.startsWith('data:image') && (
                                         <button
                                             type="button"
-                                            onClick={() => {
-                                                playSound('click');
-                                                setSelectedAvatar('avatar-1');
-                                            }}
+                                            onClick={handleRemovePhoto}
                                             className="p-1 text-red-300 hover:text-white rounded bg-red-950/40 border border-red-800/40"
                                             title="Reset to default icon"
                                         >
@@ -633,6 +743,7 @@ export default function Profile() {
                 {/* Subcategory Tab Selector */}
                 <div id="tour-profile-tabs" className="flex border-b border-antique-gold/20 my-6 bg-black/40 rounded-xl p-1 gap-1.5 shadow-inner">
                     <button
+                        id="tab-btn-details"
                         type="button"
                         onClick={() => {
                             playSound('click');
@@ -650,6 +761,7 @@ export default function Profile() {
 
                     {finaleUnlocked && finalePlayer && (
                         <button
+                            id="tab-btn-awards"
                             type="button"
                             onClick={() => {
                                 playSound('click');
@@ -667,6 +779,7 @@ export default function Profile() {
                     )}
 
                     <button
+                        id="tab-btn-stats"
                         type="button"
                         onClick={() => {
                             playSound('click');
@@ -687,7 +800,7 @@ export default function Profile() {
                     SUBCATEGORY 1: EDITABLE PROFILE & ACCOUNT DETAILS
                    ===================================================================== */}
                 {activeSubTab === 'details' && (
-                    <div className="pt-2">
+                    <div id="tour-profile-details-form" className="pt-2">
                         <h2 className="text-xs font-serif text-antique-gold uppercase tracking-widest mb-4 flex items-center gap-2">
                             {isViewingOtherMember ? <Eye size={14} /> : <Edit3 size={14} />}
                             <span>{isViewingOtherMember ? 'Member Record Details' : 'Edit Personal Details'}</span>
@@ -903,7 +1016,7 @@ export default function Profile() {
                         </div>
 
                         {/* 2026 Wrapped Personal Story Reel Banner */}
-                        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-purple-500/20 border-2 border-antique-gold/50 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div id="tour-profile-story-banner" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-purple-500/20 border-2 border-antique-gold/50 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div className="flex items-center gap-3.5 text-left">
                                 <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-600 flex items-center justify-center text-midnight-blue shadow-lg font-black text-2xl flex-shrink-0">
                                     🎬
@@ -937,7 +1050,7 @@ export default function Profile() {
 
                         {/* Special Awards Won Section */}
                         {finalePlayer.awards && finalePlayer.awards.length > 0 && (
-                            <div className="space-y-3">
+                            <div id="tour-profile-awards-list" className="space-y-3">
                                 <p className="text-xs font-serif text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                                     <Award size={14} />
                                     <span>Official 2026 Special Awards Earned ({finalePlayer.awards.length})</span>
@@ -1006,7 +1119,7 @@ export default function Profile() {
                         )}
 
                         {/* Interactive Certificate & WhatsApp Wrapped Studio */}
-                        <div className="p-4 rounded-xl bg-black/40 border border-antique-gold/30 space-y-4">
+                        <div id="tour-profile-cert-studio" className="p-4 rounded-xl bg-black/40 border border-antique-gold/30 space-y-4">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <h3 className="text-sm font-serif font-bold text-amber-200 uppercase tracking-wider">
@@ -1037,13 +1150,7 @@ export default function Profile() {
                                     {currentPhoto && (
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                setMemberPhotos((prev) => {
-                                                    const next = { ...prev };
-                                                    delete next[finalePlayer.normPhone];
-                                                    return next;
-                                                })
-                                            }
+                                            onClick={handleRemovePhoto}
                                             className="p-1.5 rounded-lg bg-red-950/60 border border-red-500/40 text-red-300 hover:text-white cursor-pointer"
                                             title="Remove photo"
                                         >
@@ -1197,7 +1304,7 @@ export default function Profile() {
                 {activeSubTab === 'stats' && (
                     <div className="pt-2 space-y-6">
                         {/* Club / Quiz Stats Section */}
-                        <div>
+                        <div id="tour-profile-stats-standing">
                             <h2 className="text-xs font-serif text-antique-gold uppercase tracking-widest mb-4 flex items-center gap-2">
                                 <Trophy size={14} />
                                 <span>Club Quiz Standing</span>
@@ -1238,7 +1345,7 @@ export default function Profile() {
 
                         {/* 40-Week Season Marathon Showcase */}
                         {finaleUnlocked && finalePlayer && (
-                            <div className="space-y-4">
+                            <div id="tour-profile-stats-marathon" className="space-y-4">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                                     <p className="text-xs font-serif text-antique-gold uppercase tracking-wider flex items-center gap-1.5">
                                         <Medal size={14} />

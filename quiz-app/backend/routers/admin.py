@@ -1,12 +1,13 @@
 from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from core.database import db
 from core.time_utils import get_current_iso_week
+from auth.dependencies import get_current_user
 from schemas.quiz import QuestionCreate, QuestionBatchCreate
-from schemas.admin import WildcardEntry
+from schemas.admin import WildcardEntry, MemberAvatarUpdate
 from schemas.ai import GenerateQuestionsRequest, RegenerateQuestionsRequest
-from services.phone_service import is_tester_phone
+from services.phone_service import is_tester_phone, normalize_phone
 from services.user_service import get_active_week_id, get_user_doc_ref
 from routers.leaderboard import clear_leaderboard_cache
 from ai.genai import (
@@ -351,3 +352,57 @@ async def grant_wildcard(entry: WildcardEntry):
     except Exception as e:
         print(f"Wildcard Error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _require_admin(current_user: dict) -> None:
+    """Ensures the authenticated caller is the admin."""
+    sub = current_user.get("sub", "")
+    if current_user.get("role") != "admin" and normalize_phone(sub) != "9437555900":
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+
+# Temporary admin member avatar management (remove when no longer needed)
+@router.get("/member-avatars")
+async def get_member_avatars(current_user: dict = Depends(get_current_user)):
+    """Returns persisted custom photo avatars keyed by normalized 10-digit phone."""
+    _require_admin(current_user)
+    avatars = {}
+    async for doc in db.collection("users").stream():
+        data = doc.to_dict() or {}
+        avatar = data.get("avatar") or ""
+        if avatar.startswith("data:image") or avatar.startswith("http"):
+            norm = normalize_phone(data.get("phone") or doc.id)
+            if norm:
+                avatars[norm] = avatar
+    return {"avatars": avatars}
+
+
+# Temporary admin member avatar override (remove when no longer needed)
+@router.put("/member-avatar/{target_phone}")
+async def update_member_avatar(
+    target_phone: str,
+    body: MemberAvatarUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Allows admin to temporarily upload or clear a member's profile photo."""
+    _require_admin(current_user)
+    norm = normalize_phone(target_phone)
+    if not norm:
+        raise HTTPException(status_code=400, detail="Invalid target phone")
+
+    ref, doc = await get_user_doc_ref(target_phone)
+    if doc and doc.exists and ref:
+        await ref.update({
+            "avatar": body.avatar,
+            "updated_at": firestore.SERVER_TIMESTAMP,
+        })
+    else:
+        doc_id = f"+91{norm}"
+        await db.collection("users").document(doc_id).set({
+            "user_id": doc_id,
+            "phone": doc_id,
+            "avatar": body.avatar,
+            "updated_at": firestore.SERVER_TIMESTAMP,
+        }, merge=True)
+
+    return {"status": "success", "norm_phone": norm, "avatar": body.avatar}

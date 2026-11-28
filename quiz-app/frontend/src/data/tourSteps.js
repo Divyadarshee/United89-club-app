@@ -20,6 +20,13 @@ export const LOUNGE_STEPS = [
         fallbackId: 'tour-leaderboard',
     },
     {
+        targetId: 'tour-yaadein-album',
+        title: 'Yaadein • यादें Memory Wall',
+        icon: '📸',
+        description: 'Walk down memory lane in our batch nostalgia gallery! Browse photos and videos, or upload your own favourite moments right from your phone or laptop.',
+        fallbackId: 'tour-leaderboard',
+    },
+    {
         targetId: 'tour-leaderboard',
         title: 'Hall of Fame & Leaderboard',
         icon: '🎖️',
@@ -82,9 +89,56 @@ export const PROFILE_STEPS = [
     },
     {
         targetId: 'tour-profile-tabs',
-        title: '3 Subcategories: Details, Awards, Stats',
-        icon: '🎖️',
-        description: 'Switch between editing personal details, viewing official 2026 Season Finale awards and downloadable certificates, or analyzing your 40-week quiz journey.',
+        title: '3 Profile Sections',
+        icon: '🗂️',
+        description: 'Switch between (1) Profile & Account details, (2) 2026 Awards & Certificates, and (3) Stats & Journey analytics anytime.',
+    },
+    {
+        targetId: 'tour-profile-details-form',
+        fallbackId: 'tour-profile-details-card',
+        tab: 'details',
+        title: 'Tab 1: Personal Details & Bio',
+        icon: '✏️',
+        description: 'Update your display name, city, batch year, and personal bio so fellow alumni can recognize and connect with you.',
+    },
+    {
+        targetId: 'tour-profile-story-banner',
+        tab: 'awards',
+        optional: true,
+        title: 'Tab 2: Your 2026 Wrapped Story',
+        icon: '🎬',
+        description: 'Tap "Play 2026 Story" to watch your personalized 6-slide animated recap with attendance, speed records, and honors.',
+    },
+    {
+        targetId: 'tour-profile-awards-list',
+        tab: 'awards',
+        optional: true,
+        title: 'Official Special Awards Earned',
+        icon: '🏅',
+        description: 'Browse every 2026 special award you earned, select one to feature on your certificate, or copy the AI Photo-to-Award prompt.',
+    },
+    {
+        targetId: 'tour-profile-cert-studio',
+        tab: 'awards',
+        optional: true,
+        title: 'Certificate & WhatsApp Studio',
+        icon: '🎓',
+        description: 'Add an optional portrait photo into the gold frame, switch between Participation and Award certificates, and download high-res keepsakes or WhatsApp Status cards!',
+    },
+    {
+        targetId: 'tour-profile-stats-standing',
+        tab: 'stats',
+        title: 'Tab 3: Club Quiz Standing',
+        icon: '📊',
+        description: 'Track your live cumulative points, total weekly challenges played, and current standing on the club leaderboard.',
+    },
+    {
+        targetId: 'tour-profile-stats-marathon',
+        tab: 'stats',
+        optional: true,
+        title: '40-Week Season Marathon Record',
+        icon: '⚡',
+        description: 'See your official 2026 Playing Style persona, season rank out of 49 contenders, average score, and perfect 10/10s!',
     },
 ];
 
@@ -98,6 +152,41 @@ export const REWIND_STEPS = [
     },
 ];
 
+// 5. Yaadein Gallery Tour (/yaadein)
+export const YAADEIN_STEPS = [
+    {
+        targetId: 'tour-yaadein-share',
+        title: 'Share a Batch Memory',
+        icon: '📸',
+        description: 'Tap here to upload your favourite campus or reunion photo or video clip directly from your phone or computer.',
+    },
+    {
+        targetId: 'tour-yaadein-whatsapp',
+        title: 'Invite Friends on WhatsApp',
+        icon: '📲',
+        description: 'Send a one-tap WhatsApp invite to the batch group so more friends can view and contribute their memories.',
+    },
+    {
+        targetId: 'tour-yaadein-filters',
+        title: 'All, Photos & Cinema Videos',
+        icon: '🎬',
+        description: 'Switch between All Memories, Photos only, or Videos — which opens a dedicated Cinema Table view for easy video playback.',
+    },
+    {
+        targetId: 'tour-yaadein-gallery',
+        title: 'Memory Wall & Lightbox',
+        icon: '🖼️',
+        description: 'Tap any photo or video card to open the full-screen Lightbox with arrow-key navigation, likes, and high-res downloads.',
+    },
+    {
+        targetId: 'tour-yaadein-admin',
+        optional: true,
+        title: 'Admin Moderation Controls',
+        icon: '🛡️',
+        description: 'As an Admin, filter Pending Approval uploads here, or tap any memory to approve, edit its caption/tag, or remove it.',
+    },
+];
+
 export function getStepsForRoute(pathname) {
     if (pathname && pathname.startsWith('/admin')) {
         return ADMIN_STEPS;
@@ -107,6 +196,9 @@ export function getStepsForRoute(pathname) {
     }
     if (pathname === '/rewind') {
         return REWIND_STEPS;
+    }
+    if (pathname === '/yaadein') {
+        return YAADEIN_STEPS;
     }
     return LOUNGE_STEPS;
 }

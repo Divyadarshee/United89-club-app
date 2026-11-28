@@ -527,6 +527,7 @@ export default function Yaadein() {
                 {/* Primary CTA Bar */}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                     <button
+                        id="tour-yaadein-share"
                         type="button"
                         onClick={() => {
                             playSound('click');
@@ -539,6 +540,7 @@ export default function Yaadein() {
                     </button>
 
                     <button
+                        id="tour-yaadein-whatsapp"
                         type="button"
                         onClick={handleShareWhatsAppInvite}
                         className="px-4 py-3 rounded-xl bg-[#0a1428]/90 hover:bg-[#132546] text-amber-200 border border-antique-gold/50 font-serif font-bold text-xs sm:text-sm shadow-lg transition-all flex items-center gap-2 cursor-pointer"
@@ -546,10 +548,22 @@ export default function Yaadein() {
                         <Share2 size={15} className="text-emerald-400" />
                         <span>📲 Invite Friends on WhatsApp</span>
                     </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            playSound('click');
+                            window.dispatchEvent(new CustomEvent('start-app-tour'));
+                        }}
+                        className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-antique-gold/40 font-serif font-bold text-xs sm:text-sm shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
+                        title="Start Yaadein Gallery Walkthrough"
+                    >
+                        <span>Gallery Tour 🎓</span>
+                    </button>
                 </div>
 
                 {/* Hybrid Filter Pills: All | Photos | Videos (Cinema Table) */}
-                <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-2xl bg-[#091326]/90 border border-antique-gold/40 shadow-xl">
+                <div id="tour-yaadein-filters" className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-2xl bg-[#091326]/90 border border-antique-gold/40 shadow-xl">
                     <button
                         type="button"
                         onClick={() => {
@@ -626,7 +640,7 @@ export default function Yaadein() {
 
             {/* Admin Moderation Bar (Visible ONLY to Admin) */}
             {isAdmin && (
-                <div className="mb-6 p-3.5 rounded-xl bg-[#0a1428]/90 border border-antique-gold/50 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+                <div id="tour-yaadein-admin" className="mb-6 p-3.5 rounded-xl bg-[#0a1428]/90 border border-antique-gold/50 flex flex-wrap items-center justify-between gap-3 shadow-xl">
                     <div className="flex items-center gap-2 text-xs sm:text-sm text-amber-200 font-serif">
                         <ShieldCheck size={18} className="text-amber-400" />
                         <span>
@@ -669,6 +683,7 @@ export default function Yaadein() {
                 1. When mediaFilter === 'video' -> Dedicated Cinema / Video Table View
                 2. When mediaFilter === 'all' or 'photo' -> Masonry Grid (with Play overlay for videos)
                ========================================================= */}
+            <div id="tour-yaadein-gallery">
             {loading && visibleMemories.length === 0 ? (
                 <div className="text-center py-16 text-amber-200/80 font-serif animate-pulse">
                     Opening the Yaadein Album...
@@ -1007,6 +1022,7 @@ export default function Yaadein() {
                     })}
                 </div>
             )}
+            </div>
 
             {/* Floating Mobile "+ Add Memory" Button */}
             <div className="fixed bottom-16 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-40">

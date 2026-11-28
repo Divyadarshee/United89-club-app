@@ -6,3 +6,7 @@ class WildcardEntry(BaseModel):
     bonus_points: int           # Extra points to award on overall leaderboard
     bonus_weeks: int            # Extra weeks to show as played on overall leaderboard
     reason: Optional[str] = "Wildcard Entry"  # Audit trail
+
+# Temporary admin member avatar override (remove when no longer needed)
+class MemberAvatarUpdate(BaseModel):
+    avatar: str

@@ -224,12 +224,14 @@ export default function UserNav() {
                                 onClick={() => {
                                     playSound('click');
                                     setDropdownOpen(false);
-                                    if (location.pathname !== '/welcome') {
+                                    const tourRoutes = ['/welcome', '/profile', '/yaadein', '/rewind'];
+                                    const hasPageTour = tourRoutes.includes(location.pathname) || location.pathname.startsWith('/admin');
+                                    if (!hasPageTour) {
                                         navigate('/welcome');
                                     }
                                     setTimeout(() => {
                                         window.dispatchEvent(new CustomEvent('start-app-tour'));
-                                    }, 200);
+                                    }, hasPageTour ? 50 : 200);
                                 }}
                                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-amber-300 hover:bg-amber-500/20 hover:text-white rounded-lg transition-colors cursor-pointer border border-amber-400/30 my-0.5 font-medium"
                             >
