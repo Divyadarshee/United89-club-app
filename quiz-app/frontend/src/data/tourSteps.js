@@ -27,6 +27,13 @@ export const LOUNGE_STEPS = [
         fallbackId: 'tour-leaderboard',
     },
     {
+        targetId: 'tour-yaadein-album',
+        title: 'Yaadein • यादें Memory Wall',
+        icon: '📸',
+        description: 'Walk down memory lane in our batch nostalgia gallery! Browse photos and videos, or upload your own favourite moments right from your phone or laptop.',
+        fallbackId: 'tour-leaderboard',
+    },
+    {
         targetId: 'tour-leaderboard',
         title: 'Hall of Fame & Leaderboard',
         icon: '🎖️',
