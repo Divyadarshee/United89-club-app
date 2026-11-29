@@ -93,16 +93,19 @@ const Layout = () => {
     return () => window.removeEventListener('start-app-tour', handleStartTour);
   }, []);
 
-  // Auto-launch walkthrough demo on first visit to Welcome lounge
+  // Auto-launch walkthrough demo on first visit to Welcome lounge, Profile, or Yaadein
   useEffect(() => {
-    if (location.pathname === '/welcome') {
-      const hasSeen = localStorage.getItem('has_seen_app_tour');
-      if (!hasSeen) {
-        const timer = setTimeout(() => {
-          setIsTourOpen(true);
-        }, 1200);
-        return () => clearTimeout(timer);
-      }
+    const routeSeenKeyMap = {
+      '/welcome': 'has_seen_app_tour',
+      '/profile': 'has_seen_profile_tour',
+      '/yaadein': 'has_seen_yaadein_tour',
+    };
+    const seenKey = routeSeenKeyMap[location.pathname];
+    if (seenKey && !localStorage.getItem(seenKey)) {
+      const timer = setTimeout(() => {
+        setIsTourOpen(true);
+      }, 1200);
+      return () => clearTimeout(timer);
     }
   }, [location.pathname]);
 

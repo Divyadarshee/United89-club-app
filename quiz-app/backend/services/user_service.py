@@ -252,7 +252,10 @@ async def update_user_profile(user_id: str, updates: Dict[str, Any]) -> Dict[str
     
     if filtered_updates:
         filtered_updates["updated_at"] = firestore.SERVER_TIMESTAMP
-        await ref.update(filtered_updates)
+        if doc and doc.exists:
+            await ref.update(filtered_updates)
+        else:
+            await ref.set(filtered_updates, merge=True)
     
     return await get_user_profile(user_id)
 

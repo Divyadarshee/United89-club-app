@@ -57,6 +57,21 @@ export default function AppTour({ isOpen, onClose }) {
     useEffect(() => {
         if (!isOpen || !step) return;
 
+        // If this step requires a specific tab that isn't available in the DOM (e.g. Awards when Finale locked) and is optional, skip it immediately
+        if (step.tab && step.optional) {
+            const tabBtn = document.getElementById(`tab-btn-${step.tab}`);
+            if (!tabBtn) {
+                if (currentStepIdx < activeSteps.length - 1) {
+                    setCurrentStepIdx((prev) => prev + 1);
+                } else {
+                    localStorage.setItem('has_seen_app_tour', 'true');
+                    setCurrentStepIdx(0);
+                    onClose();
+                }
+                return;
+            }
+        }
+
         // If this step requests a specific tab, trigger the tab switch immediately
         if (step.tab) {
             window.dispatchEvent(new CustomEvent('tour-switch-tab', { detail: { tab: step.tab } }));
@@ -87,6 +102,15 @@ export default function AppTour({ isOpen, onClose }) {
             } else if (attempts < maxAttempts) {
                 attempts++;
                 setTimeout(locateAndHighlight, 50);
+            } else if (step.optional) {
+                // Skip optional step if its target element is not rendered
+                if (currentStepIdx < activeSteps.length - 1) {
+                    setCurrentStepIdx((prev) => prev + 1);
+                } else {
+                    localStorage.setItem('has_seen_app_tour', 'true');
+                    setCurrentStepIdx(0);
+                    onClose();
+                }
             } else {
                 updateTargetRect();
             }
@@ -100,7 +124,7 @@ export default function AppTour({ isOpen, onClose }) {
             clearTimeout(initialTimer);
             if (settleTimeout) clearTimeout(settleTimeout);
         };
-    }, [isOpen, currentStepIdx, step, updateTargetRect]);
+    }, [isOpen, currentStepIdx, step, activeSteps.length, onClose, updateTargetRect]);
 
     // Recalculate on window resize or scroll
     useEffect(() => {
@@ -131,16 +155,25 @@ export default function AppTour({ isOpen, onClose }) {
         }
     };
 
+    const markTourSeen = () => {
+        localStorage.setItem('has_seen_app_tour', 'true');
+        if (location.pathname === '/profile') {
+            localStorage.setItem('has_seen_profile_tour', 'true');
+        } else if (location.pathname === '/yaadein') {
+            localStorage.setItem('has_seen_yaadein_tour', 'true');
+        }
+    };
+
     const handleFinish = () => {
         playSound?.('fanfare');
-        localStorage.setItem('has_seen_app_tour', 'true');
+        markTourSeen();
         setCurrentStepIdx(0);
         onClose();
     };
 
     const handleSkip = () => {
         playSound?.('click');
-        localStorage.setItem('has_seen_app_tour', 'true');
+        markTourSeen();
         setCurrentStepIdx(0);
         onClose();
     };

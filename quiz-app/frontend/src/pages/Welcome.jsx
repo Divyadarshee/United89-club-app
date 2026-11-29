@@ -8,14 +8,26 @@ import { useConfig } from '../context/ConfigContext';
 import { useAuth } from '../context/AuthContext';
 import { JagannathEyes, AshokChakra } from '../components/ThemedIcons';
 import { isFinaleUnlocked } from '../utils/featureFlags';
+import WhatsNewModal from '../components/WhatsNewModal';
 
 function Welcome() {
     const [showRules, setShowRules] = useState(false);
+    const [showWhatsNew, setShowWhatsNew] = useState(false);
     const [config, setConfig] = useState(null);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
     const { playSound } = useSoundManager();
     const { user } = useAuth();
+
+    // Show "What's New" slideshow automatically to returning users who already saw the first-visit tour
+    useEffect(() => {
+        const hasSeenTour = localStorage.getItem('has_seen_app_tour') === 'true';
+        const hasSeenWhatsNew = localStorage.getItem('whats_new_v2_seen') === 'true';
+        if (hasSeenTour && !hasSeenWhatsNew) {
+            const timer = setTimeout(() => setShowWhatsNew(true), 700);
+            return () => clearTimeout(timer);
+        }
+    }, []);
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -122,11 +134,26 @@ function Welcome() {
                         </div>
                     </motion.div>
                 )}
-                <div className="card-vintage max-w-lg mx-auto mb-12">
+                <div className="card-vintage max-w-lg mx-auto mb-8">
                     <p className="font-sans text-lg text-gray-200 leading-relaxed">
                         Test your knowledge and compete!<br />
                         A fun way to challenge your General Knowledge.
                     </p>
+                </div>
+
+                {/* Quick "What's New" Slideshow Trigger */}
+                <div className="mb-8 flex justify-center">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            playSound('click');
+                            setShowWhatsNew(true);
+                        }}
+                        className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-antique-gold/50 text-amber-200 text-xs font-serif font-bold tracking-wider shadow-md transition-all cursor-pointer"
+                    >
+                        <Sparkles size={13} className="text-antique-gold" />
+                        <span>What&apos;s New in UCE &apos;87</span>
+                    </button>
                 </div>
 
                 {/* CONDITIONAL CONTENT BASED ON QUIZ STATE */}
@@ -334,6 +361,9 @@ function Welcome() {
 
             {/* Version indicator for testing */}
             <p className="absolute bottom-4 right-4 text-xs text-gray-500/50 font-mono">v1.0.1-uce</p>
+
+            {/* What's New Slideshow Modal */}
+            <WhatsNewModal isOpen={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
 
             {/* Rules Modal */}
             <AnimatePresence>

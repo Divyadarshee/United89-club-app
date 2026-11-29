@@ -267,6 +267,17 @@ export const updateMyProfile = async (profileData) => {
     }
 };
 
+// Temporary admin member avatar helpers (remove when no longer needed)
+export const getAdminMemberAvatars = async () => {
+    const response = await apiClient.get('/api/admin/member-avatars');
+    return response.data?.avatars || {};
+};
+
+export const updateMemberAvatarAdmin = async (targetPhone, avatar) => {
+    const response = await apiClient.put(`/api/admin/member-avatar/${encodeURIComponent(targetPhone)}`, { avatar });
+    return response.data;
+};
+
 // ============================================
 // EXISTING APP ENDPOINTS (Backwards Compatible)
 // ============================================
